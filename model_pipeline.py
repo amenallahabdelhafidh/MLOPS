@@ -240,3 +240,26 @@ def load_model(path="model.joblib"):
         Keys: 'kmeans', 'scaler', 'features'.
     """
     return joblib.load(path)
+
+
+def predict(bundle, features):
+    """Predict the care-profile cluster of one patient.
+
+    Parameters
+    ----------
+    bundle : dict
+        Output of load_model() (keys: 'kmeans', 'scaler', 'features').
+    features : dict
+        Value of each of the 20 features for one patient.
+
+    Returns
+    -------
+    int
+        Cluster number.
+    """
+    cols = bundle["features"]
+    missing = [c for c in cols if c not in features]
+    if missing:
+        raise ValueError(f"Missing features: {missing}")
+    X = pd.DataFrame([[float(features[c]) for c in cols]], columns=cols)
+    return int(bundle["kmeans"].predict(bundle["scaler"].transform(X))[0])

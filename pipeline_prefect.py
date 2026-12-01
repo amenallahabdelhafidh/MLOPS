@@ -9,6 +9,7 @@ Flows:
     evaluate  load the model and evaluate it
     predict   load the model and predict the cluster of the test patients
     all       code + prepare + train + save + evaluate
+    api       start the FastAPI service (app.py)
 
 Usage:
     python pipeline_prefect.py --flow all
@@ -187,6 +188,26 @@ def predict_task(km, Xte):
     return labels
 
 
+@task(name="start-api", log_prints=True)
+def start_api_task(host="0.0.0.0", port=8000):  # nosec B104
+    """Start the FastAPI service (app.py) with uvicorn. Stop it with Ctrl+C."""
+    print(f"API running on http://{host}:{port}/docs (Ctrl+C to stop)")
+    subprocess.run(  # nosec B603
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app:app",
+            "--host",
+            host,
+            "--port",
+            str(port),
+        ],
+        cwd=HERE,
+        check=False,
+    )
+
+
 # --------------------------------------------------------------------------
 # Flows
 # --------------------------------------------------------------------------
@@ -234,6 +255,12 @@ def all_flow(data_path="diabetic_data.csv", model_path="model.joblib", k=DEFAULT
     evaluate_model_task(km, Xtr, Xte)
 
 
+@flow(name="api", log_prints=True)
+def api_flow(host="0.0.0.0", port=8000):  # nosec B104
+    """Start the FastAPI service that exposes /predict."""
+    start_api_task(host, port)
+
+
 # --------------------------------------------------------------------------
 # Command line
 # --------------------------------------------------------------------------
@@ -243,7 +270,7 @@ def main():
     parser.add_argument(
         "--flow",
         default="all",
-        choices=["all", "train", "entrainement", "evaluate", "predict", "code"],
+        choices=["all", "train", "entrainement", "evaluate", "predict", "code", "api"],
         help="flow to run ('entrainement' is the same as 'train')",
     )
     parser.add_argument("--data", default="diabetic_data.csv")
@@ -259,6 +286,8 @@ def main():
         evaluate_flow(args.data, args.model)
     elif args.flow == "predict":
         predict_flow(args.data, args.model)
+    elif args.flow == "api":
+        api_flow()
     else:
         all_flow(args.data, args.model, args.k)
 
