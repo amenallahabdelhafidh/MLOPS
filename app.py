@@ -69,11 +69,18 @@ class PatientFeatures(BaseModel):
     }
 
 
+PROFILES = {
+    0: "Closely monitored, stable glucose, low complexity",
+    1: "Minimal treatment, few or no diabetes medications",
+    2: "Intensive treatment, many drugs, therapy actively adjusted",
+}
+
+
 @app.post("/predict")
 def predict_route(patient: PatientFeatures):
-    """Return the care-profile cluster of one patient."""
+    """Return the care profile of one patient."""
     try:
         cluster = predict(bundle, patient.model_dump())
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
-    return {"cluster": cluster}
+    return {"cluster": cluster, "profile": PROFILES.get(cluster, "Unknown")}
